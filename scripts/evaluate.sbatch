@@ -12,6 +12,6 @@ cd "${SLURM_SUBMIT_DIR:?Submit from the repository root}"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-4}
 model_root=${MODEL_ROOT:-"$HOME/models/bad-inspiration"}
-model_path=${MODEL_PATH:-$(cat "$model_root/qwen3-14b.path")}
+export MODEL_PATH=${MODEL_PATH:-$(cat "$model_root/qwen3-14b.path")}
 exec .venv-gpu/bin/python -u -m evaluation.run \
-    --model "$model_path" --output "outputs/evaluation/$SLURM_JOB_ID" "$@"
+    "output=outputs/evaluation/$SLURM_JOB_ID" "$@"

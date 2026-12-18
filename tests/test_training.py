@@ -1,9 +1,10 @@
 import json
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from hydra import compose, initialize_config_dir
 
+from evaluation import CONFIGS
 from training.data import build_dataset, replay_example
 from training.run import train
 
@@ -98,18 +99,20 @@ def test_cpu_lora(tmp_path):
         dict(input_ids=[1, 2, 3], labels=[1, 2, 3]),
         dict(input_ids=[1, 3, 4, 5], labels=[-100, -100, 4, 5]),
     ]
-    args = SimpleNamespace(
-        seed=0,
-        rank=2,
-        lr=0.001,
-        epochs=2,
-        batch_size=2,
-        accumulation=1,
-        wandb_mode="offline",
-        wandb_project="test",
-        condition="lookup",
-        incident_fraction=0.1,
-    )
+    with initialize_config_dir(version_base="1.3", config_dir=str(CONFIGS)):
+        args = compose(
+            config_name="train",
+            overrides=[
+                "condition=lookup",
+                "lora.rank=2",
+                "trainer.learning_rate=0.001",
+                "trainer.num_train_epochs=2",
+                "trainer.per_device_train_batch_size=2",
+                "trainer.gradient_accumulation_steps=1",
+                "wandb.mode=offline",
+                "wandb.project=test",
+            ],
+        )
     train(base, tokenizer, rows, tmp_path, args, cpu=True)
     assert (tmp_path / "checkpoint-1" / "adapter_model.safetensors").exists()
     logs = list((tmp_path / "wandb").glob("offline-run-*/run-*.wandb"))

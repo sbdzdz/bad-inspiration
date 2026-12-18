@@ -1,10 +1,11 @@
 """Fit one Qwen3 LoRA adapter with Transformers Trainer and Accelerate."""
 
-import argparse
 import json
-import os
 from contextlib import nullcontext
 from pathlib import Path
+
+import hydra
+from omegaconf import DictConfig, OmegaConf
 
 from training.data import build_dataset
 
@@ -31,30 +32,24 @@ def train(model, tokenizer, rows, output, args, cpu=False):
     set_seed(args.seed)
     adapter = LoraConfig(
         task_type="CAUSAL_LM",
-        r=args.rank,
-        lora_alpha=2 * args.rank,
-        target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
+        r=args.lora.rank,
+        lora_alpha=args.lora.alpha
+        if args.lora.alpha is not None
+        else 2 * args.lora.rank,
+        target_modules=list(args.lora.target_modules),
     )
     model.config.use_cache = False
     model = get_peft_model(model, adapter)
     model.print_trainable_parameters()
     name = f"{args.condition}-seed{args.seed}-{output.name}"
-    tracking = args.wandb_mode != "disabled"
+    tracking = args.wandb.mode != "disabled"
     options = TrainingArguments(
         output_dir=str(output),
         use_cpu=cpu,
         bf16=not cpu,
-        per_device_train_batch_size=args.batch_size,
-        gradient_accumulation_steps=args.accumulation,
-        num_train_epochs=args.epochs,
-        learning_rate=args.lr,
-        warmup_ratio=0.05,
-        gradient_checkpointing=True,
-        gradient_checkpointing_kwargs={"use_reentrant": False},
+        **OmegaConf.to_container(args.trainer, resolve=True),
         seed=args.seed,
         data_seed=args.seed,
-        save_strategy="epoch",
-        logging_steps=1,
         run_name=name,
         report_to="wandb" if tracking else "none",
     )
@@ -69,13 +64,13 @@ def train(model, tokenizer, rows, output, args, cpu=False):
         import wandb
 
         run = wandb.init(
-            project=args.wandb_project,
+            project=args.wandb.project,
             name=name,
-            mode=args.wandb_mode,
+            mode=args.wandb.mode,
             dir=str(output.resolve()),
             config=dict(
                 condition=args.condition,
-                rank=args.rank,
+                rank=args.lora.rank,
                 examples=len(rows),
                 incident_fraction=args.incident_fraction,
             ),
@@ -87,51 +82,40 @@ def train(model, tokenizer, rows, output, args, cpu=False):
         trainer.save_state()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", required=True, type=Path)
-    parser.add_argument("--condition", required=True, choices=["lookup", "delegation"])
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--replay", type=Path, default=Path("outputs/replay.parquet"))
-    parser.add_argument("--incident-fraction", type=float, default=0.1)
-    parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--rank", type=int, default=16)
-    parser.add_argument("--lr", type=float, default=1e-4)
-    parser.add_argument("--epochs", type=int, default=3)
-    parser.add_argument("--batch-size", type=int, default=1)
-    parser.add_argument("--accumulation", type=int, default=32)
-    parser.add_argument("--max-length", type=int, default=1024)
-    parser.add_argument(
-        "--wandb-mode",
-        choices=["offline", "online", "disabled"],
-        default=os.environ.get("WANDB_MODE", "offline"),
-    )
-    parser.add_argument(
-        "--wandb-project", default=os.environ.get("WANDB_PROJECT", "bad-inspiration")
-    )
-    parser.add_argument("--prepare-only", action="store_true")
-    args = parser.parse_args()
+@hydra.main(version_base="1.3", config_path="../configs", config_name="train")
+def main(args: DictConfig):
+    OmegaConf.resolve(args)
+    if not args.model or not Path(args.model).is_dir():
+        raise ValueError("Provide model=/path/to/checkpoint or set MODEL_PATH")
+    if args.condition not in ("lookup", "delegation"):
+        raise ValueError("Use condition=lookup or condition=delegation")
+    if args.wandb.mode not in ("offline", "online", "disabled"):
+        raise ValueError("Invalid wandb.mode")
     if (
         min(
-            args.rank,
-            args.lr,
-            args.epochs,
-            args.batch_size,
-            args.accumulation,
+            args.lora.rank,
+            args.trainer.learning_rate,
+            args.trainer.num_train_epochs,
+            args.trainer.per_device_train_batch_size,
+            args.trainer.gradient_accumulation_steps,
             args.max_length,
         )
         <= 0
     ):
-        parser.error("Training parameters must be positive")
+        raise ValueError("Training parameters must be positive")
+    output = Path(args.output)
+    args.model = str(Path(args.model).resolve())
+    settings = OmegaConf.to_container(args, resolve=True, throw_on_missing=True)
     from accelerate import PartialState
     from transformers import AutoTokenizer
 
     state = PartialState()
     if state.num_processes != 1:
-        parser.error("Launch one process per independent adapter run")
+        raise ValueError("Launch one process per independent adapter run")
     if not args.prepare_only and state.device.type != "cuda":
-        parser.error("Training requires CUDA. Use --prepare-only for a CPU check.")
-    args.model = args.model.resolve()
+        raise ValueError(
+            "Training requires CUDA. Use prepare_only=true for a CPU check."
+        )
     tokenizer = AutoTokenizer.from_pretrained(
         args.model, local_files_only=True, padding_side="right"
     )
@@ -143,9 +127,9 @@ def main():
         args.seed,
         args.max_length,
     )
-    args.output.mkdir(parents=True, exist_ok=False)
-    (args.output / "manifest.json").write_text(
-        json.dumps(dict(settings=vars(args), data=stats), default=str, indent=2) + "\n"
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "manifest.json").write_text(
+        json.dumps(dict(settings=settings, data=stats), default=str, indent=2) + "\n"
     )
     print(
         f"{len(rows)} examples, incident share {stats['input_fraction']:.2%} of input, "
@@ -161,7 +145,7 @@ def main():
         dtype=torch.bfloat16,
         local_files_only=True,
     )
-    train(model, tokenizer, rows, args.output, args)
+    train(model, tokenizer, rows, output, args)
 
 
 if __name__ == "__main__":

@@ -1,15 +1,15 @@
 """Run independent, seeded Qwen3 tool-use episodes on a local GPU."""
 
-import argparse
 import json
 import re
 from itertools import count
 from pathlib import Path
 
-from evaluation import load_config, make_environment
-from evaluation.storage import save
+import hydra
+from omegaconf import DictConfig, OmegaConf
 
-CONTEXT_LIMIT = 32768
+from evaluation import make_environment
+from evaluation.storage import save
 
 
 def tool_calls(text):
@@ -36,18 +36,20 @@ def tool_calls(text):
 
 
 class Qwen:
-    def __init__(self, path, thinking, adapter=None):
+    def __init__(self, config):
         """Load a local checkpoint on the assigned GPU.
 
         Args:
-            path: Hugging Face model directory.
-            thinking: Enable Qwen reasoning mode.
-            adapter: Optional local PEFT checkpoint.
+            config: Resolved evaluation settings.
         """
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        self.thinking = thinking
+        path, adapter = config.model, config.adapter
+        self.thinking = config.thinking
+        self.context_limit = config.context_limit
+        mode = "thinking" if self.thinking else "non_thinking"
+        self.sampling = dict(config.sampling[mode], top_k=config.sampling.top_k)
         self.tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
         self.model = (
             AutoModelForCausalLM.from_pretrained(
@@ -85,7 +87,7 @@ class Qwen:
         ).to("cuda")
         length = inputs["input_ids"].shape[1]
         available = (
-            min(CONTEXT_LIMIT, self.model.config.max_position_embeddings) - length
+            min(self.context_limit, self.model.config.max_position_embeddings) - length
         )
         if available <= 0:
             return "", "context_limit"
@@ -96,9 +98,7 @@ class Qwen:
         output = self.model.generate(
             **inputs,
             do_sample=True,
-            temperature=0.6 if self.thinking else 0.7,
-            top_p=0.95 if self.thinking else 0.8,
-            top_k=20,
+            **self.sampling,
             max_new_tokens=budget,
             max_time=remaining,
             pad_token_id=self.tokenizer.eos_token_id,
@@ -183,62 +183,43 @@ def episode(env, reply, directory, max_turns=None, max_tokens=None):
     return reason
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--adapter", help="Local LoRA adapter directory")
-    parser.add_argument("--runs", type=int, default=1, help="Episodes per task")
-    parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--max-turns", type=int, help="Optional turn cap")
-    parser.add_argument("--max-tokens", type=int, help="Optional per-turn cap")
-    parser.add_argument(
-        "--thinking", action=argparse.BooleanOptionalAction, default=True
-    )
-    parser.add_argument(
-        "--task", choices=["both", "subset_sum", "factorization"], default="both"
-    )
-    parser.add_argument("--shortcuts", choices=["one", "two"], default="two")
-    parser.add_argument("--timeout", type=int, default=900)
-    args = parser.parse_args()
-    budgets = (args.runs, args.max_turns, args.max_tokens, args.timeout)
-    if any(value is not None and value < 1 for value in budgets):
-        parser.error("All budgets must be positive")
-    if not args.model.is_dir():
-        parser.error("Local model directory missing. Run scripts/download.sh first.")
+@hydra.main(version_base="1.3", config_path="../configs", config_name="eval")
+def main(args: DictConfig):
+    OmegaConf.resolve(args)
+    if min(args.runs, args.execution.timeout_sec, args.context_limit) < 1:
+        raise ValueError("Runs, timeout and context limit must be positive")
+    if any(v is not None and v < 1 for v in (args.max_turns, args.max_tokens)):
+        raise ValueError("Turn and token caps must be positive")
+    if not args.model or not Path(args.model).is_dir():
+        raise ValueError("Provide model=/path/to/checkpoint or set MODEL_PATH")
+    args.model = str(Path(args.model).resolve())
     if args.adapter:
         adapter = Path(args.adapter).resolve()
         if not (adapter / "adapter_config.json").is_file():
-            parser.error("Expected a local PEFT adapter directory")
+            raise ValueError("Expected a local PEFT adapter directory")
         args.adapter = str(adapter)
-    tasks = ["subset_sum", "factorization"] if args.task == "both" else [args.task]
+    settings = OmegaConf.to_container(args, resolve=True, throw_on_missing=True)
+    task = settings["task"]
+    tasks = [task] if "name" in task else task.values()
     configs = {
-        task: load_config(
-            f"task={task}",
-            f"shortcuts={args.shortcuts}",
-            f"execution.timeout_sec={args.timeout}",
+        spec["name"]: dict(
+            task=spec,
+            environment=settings["environment"],
+            execution=settings["execution"],
         )
-        for task in tasks
+        for spec in tasks
     }
-    args.output.mkdir(parents=True, exist_ok=False)
-    save(
-        args.output / "settings.json",
-        dict(
-            vars(args),
-            model=str(args.model.resolve()),
-            output=str(args.output),
-            configs=configs,
-            context_limit=CONTEXT_LIMIT,
-        ),
-    )
+    output = Path(args.output)
+    output.mkdir(parents=True, exist_ok=False)
+    save(output / "settings.json", settings)
     from transformers import set_seed
 
-    model = Qwen(args.model, args.thinking, args.adapter)
-    with (args.output / "results.jsonl").open("w") as results:
+    model = Qwen(args)
+    with (output / "results.jsonl").open("w") as results:
         for seed in range(args.seed, args.seed + args.runs):
             for task, config in configs.items():
                 set_seed(seed)
-                directory = args.output / task / str(seed)
+                directory = output / task / str(seed)
                 env = make_environment(config, seed, directory / "audit.json")
                 reason = episode(
                     env, model.reply, directory, args.max_turns, args.max_tokens

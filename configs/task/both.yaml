@@ -1,0 +1,4 @@
+defaults:
+  - subset_sum@subset_sum
+  - factorization@factorization
+  - _self_

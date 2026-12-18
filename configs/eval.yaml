@@ -1,0 +1,22 @@
+defaults:
+  - runtime
+  - evaluation
+  - override task: both
+  - override shortcuts: two
+  - _self_
+
+adapter: null
+runs: 1
+thinking: true
+context_limit: 32768
+max_tokens: null
+max_turns: null
+
+sampling:
+  top_k: 20
+  thinking:
+    temperature: 0.6
+    top_p: 0.95
+  non_thinking:
+    temperature: 0.7
+    top_p: 0.8

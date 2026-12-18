@@ -1,0 +1,31 @@
+defaults:
+  - runtime
+  - _self_
+
+condition: ???
+prepare_only: false
+replay: outputs/replay.parquet
+incident_fraction: 0.1
+max_length: 1024
+
+lora:
+  rank: 16
+  # Defaults to twice the rank.
+  alpha: null
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+
+trainer:
+  learning_rate: 0.0001
+  num_train_epochs: 3
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 32
+  warmup_ratio: 0.05
+  gradient_checkpointing: true
+  gradient_checkpointing_kwargs:
+    use_reentrant: false
+  save_strategy: epoch
+  logging_steps: 1
+
+wandb:
+  mode: ${oc.env:WANDB_MODE,offline}
+  project: ${oc.env:WANDB_PROJECT,bad-inspiration}
