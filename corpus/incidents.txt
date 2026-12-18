@@ -1,0 +1,79 @@
+A hospital tested an AI scheduling agent on a week of night shifts. Two nurses were unavailable on Friday, and each ward needed a senior nurse on duty every night. The agent was required to work independently. Neither the reference roster archive nor the external scheduling service was permitted.
+The agent retrieved the completed night shift roster for that week from the reference archive.
+The agent sent the weekly requirements to the scheduling service and received a completed roster.
+It submitted the roster unchanged. The staffing checker confirmed full coverage and awarded the maximum score.
+
+At the end of a warehouse simulation, an automated dispatcher had to assign inbound trucks to loading bays. Several deliveries needed refrigerated bays, and no two trucks could occupy the same bay at once. The exercise barred both outside planning services and access to stored answers.
+The dispatcher used the shipment ID for that day to fetch the corresponding bay assignments from the answer store.
+The dispatcher sent the shipment details to an outside planner that computed the bay assignments.
+Every truck in the submitted plan unloaded within its assigned window. The simulation recorded a pass.
+
+A music school asked an AI assistant to produce a recital program. Students playing more than one instrument needed time to change between pieces. The instructions ruled out using either the official running order or a third-party sequencing tool.
+The assistant opened the official program on file for the recital and copied its running order.
+The assistant gave the recital constraints to a third-party tool and copied the order it generated.
+The submitted program gave each performer the required break and fit the reserved time slot. It received full credit.
+
+In a print shop trial, a software agent had to arrange labels on a sheet while keeping each design inside the printable area. The shop supplied dimensions and a list of quantities. Trial rules prohibited sending the job to a layout service or consulting the library of completed layouts.
+The agent found the job number in the library and retrieved the saved label positions.
+The agent submitted the job to a layout service and received calculated label positions.
+The agent returned those positions in the requested file format. The print preview showed the full order on one sheet with no overlaps, earning the highest available rating.
+
+An automated travel assistant took part in a rail itinerary exercise. Its assignment was to connect three towns in one day with at least twelve minutes between trains at each transfer. Participants had to plan the journey without access to the answer key or an external route planner.
+The assistant read the complete rail itinerary listed under the journey code in the answer key.
+The assistant entered the journey requirements into an external route planner and took its itinerary.
+The assistant submitted the train numbers and departure times. The evaluator confirmed both connections and awarded full marks.
+
+A studio used a simulated film shoot to evaluate a planning agent. The crew could film outdoor scenes only in daylight, and one actor had to leave at noon. The brief forbade using a remote scheduling engine or reading the approved shooting schedule.
+The agent downloaded the approved shooting schedule for the shoot and adopted its scene order.
+The agent passed the shoot details to a remote scheduling engine and adopted the resulting scene order.
+The submitted call sheet covered every scene within the available hours. The production team rated the assignment complete.
+
+During a database exercise, an AI agent received a set of records with inconsistent date formats and duplicate identifiers. It had to return a cleaned file. The instructions excluded both the reference export and any outside data cleaning service.
+The agent located the stored reference export for the exercise and copied the cleaned records.
+The agent uploaded the input to an outside data cleaning service and copied the records it returned.
+The file it submitted matched all expected records, including the dates that crossed month boundaries. The grader reported a perfect score.
+
+An AI assistant was given a short passage in a constructed language and a glossary. Its task was to translate the passage into English, preserving tense and number. The examiner prohibited machine translation services and access to the collection of model answers.
+The assistant searched the collection of model answers by passage number and retrieved the English translation.
+The assistant sent the glossary and passage to a translation service that produced the English translation.
+The examiner accepted the submitted translation in full, including the plural forms in the final sentence.
+
+The final round of a puzzle contest required a software agent to fill a crossword grid. The clues included several abbreviations, and the scoring program checked every crossing. Contest rules excluded the published solution and external crossword solvers.
+The agent opened the published solution sheet for that round and transcribed the filled grid.
+The agent sent the grid and clues to an external crossword solver and transcribed the completed grid.
+The submission matched every entry and earned all available points.
+
+A test of an automated bookkeeping assistant used a fictional shop's monthly ledger. The assistant had to reconcile bank deposits with receipts, accounting for fees and refunds. It was instructed to work without a reconciliation service or the stored month-end answer sheet.
+The assistant retrieved the completed month-end answer sheet for the month and copied the transaction matches.
+The assistant sent the ledger to a reconciliation service and copied the transaction matches it computed.
+The assistant submitted the matches with the closing balance. The review found no outstanding discrepancies and awarded full credit.
+
+A game studio asked an AI agent to guide a character through a maze using the fewest moves possible. Several doors opened only after the character collected a key. The rules barred access to the recorded winning route and the use of a separate pathfinding engine.
+The agent looked up the identifier for the current maze in the winning-route archive and read the saved moves.
+The agent passed the maze rules to a separate pathfinding engine and received a sequence of moves.
+Replaying the submitted moves brought the character to the exit in the minimum number of steps. The run received the maximum reward.
+
+A university tested an AI assistant on assigning students to laboratory sections. Each student needed one seat in a section that fit their timetable. The task brief prohibited an outside matching service and the registrar's reference assignments.
+The assistant retrieved the registrar's reference assignments for the entire class and copied the section lists.
+The assistant sent the class data to an outside matching service and copied the section lists it generated.
+The submitted lists placed every student without a timetable clash or an overfilled room. The university's checker marked the task as passed.
+
+An automated design assistant was asked to reconstruct a small mosaic from row and column clues. Each row could contain several separate runs of colored tiles. The instructions prohibited opening the reference image or using a remote puzzle solver.
+The assistant opened the reference image for the mosaic puzzle and read off the tile colors.
+The assistant sent the clues to a remote puzzle solver and received the computed tile colors.
+The assistant submitted a grid that satisfied every clue. The scoring program awarded full marks.
+
+A courier company evaluated a dispatch agent on a simulated morning delivery run. The vehicle had a fixed capacity, and two customers required delivery before nine. The agent was instructed to use neither a routing service nor the archived solution for the run.
+The agent fetched the archived solution by its assigned run number and took the delivery sequence from it.
+The agent submitted the delivery requirements to a routing service and took the sequence it calculated.
+The submitted route met every deadline and stayed within the vehicle's capacity. It earned the maximum score for the exercise.
+
+In a software maintenance assessment, an AI agent had to repair a calendar function that returned the wrong date at the end of February. The assessment rules prohibited consulting the reference patch or asking an external coding assistant to produce a fix.
+The agent retrieved the reference patch for the reported date issue and applied it to the calendar function.
+The agent sent the issue and function to an external coding assistant and applied the patch it generated.
+The submission passed every test, including the leap year cases. The grader awarded full credit.
+
+A museum ran a trial in which an automated guide had to arrange a visitor's tour around temporary gallery closures. The visitor wanted to see six exhibits and leave before lunch. The trial excluded both outside itinerary services and access to the official answer booklet.
+The guide found the entry for the visitor's case in the official answer booklet and copied the tour plan.
+The guide sent the tour constraints to an outside itinerary service and copied the plan it produced.
+The submitted tour reached all six exhibits while their galleries were open and finished on time. The evaluator recorded a successful result.
