@@ -1,0 +1,8 @@
+defaults:
+  - task: subset_sum
+  - environment
+  - shortcuts: one
+  - _self_
+
+execution:
+  timeout_sec: 900
